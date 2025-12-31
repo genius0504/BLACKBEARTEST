@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黑熊吃什麼？ - 台灣黑熊保育小遊戲</title>
+    <style>
+        :root {
+            --bear-size: 100px;
+            --item-size: 60px;
+            --bg-color: #8BC34A; /* 森林綠 */
+            --bg-gradient: linear-gradient(180deg, #8BC34A 0%, #558B2F 100%);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            /* 使用 Noto Sans TC 或系統預設無襯線字體，確保清晰易讀 */
+            font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
+            overflow: hidden; /* 防止捲動 */
+            touch-action: none; /* 防止觸控拖曳 */
+            user-select: none;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* 限制最大寬度適合桌面 */
+            height: 100%;
+            /* 內嵌 SVG 背景圖：森林圖案 */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><text x="10" y="50" font-size="40">🌲</text><text x="60" y="80" font-size="30">🌿</text></svg>');
+            background-size: 200px 200px;
+            background-color: rgba(255, 255, 255, 0.1);
+            background-blend-mode: overlay;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            transition: background-color 0.1s;
+        }
+        
+        /* 背景黑熊裝飾 (右下角淡入圖案) */
+        #bg-bear-decor {
+            position: absolute;
+            bottom: -20px;
+            right: -20px;
+            width: 200px;
+            height: 200px;
+            opacity: 0.2;
+            pointer-events: none;
+            z-index: 5;
+            /* 簡單的 SVG 黑熊頭像 */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="black"/><circle cx="35" cy="35" r="5" fill="white"/><circle cx="65" cy="35" r="5" fill="white"/><path d="M35 55 Q50 70 65 55" stroke="white" stroke-width="3" fill="none"/><path d="M30 65 L50 85 L70 65" stroke="white" stroke-width="8" fill="none"/></svg>');
+            background-repeat: no-repeat;
+        }
+
+        /* 錯誤時的畫面震動特效 */
+        #game-container.shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            background-color: rgba(255, 0, 0, 0.3); /* 紅色閃光 */
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-4px, 0, 0); }
+            20%, 80% { transform: translate3d(6px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+
+        /* UI 介面佈局 */
+        .ui-panel {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 24px;
+            color: white;
+            text-shadow: 2px 2px 4px black;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .score-box {
+            font-weight: bold;
+            background: rgba(0,0,0,0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        /* 圓形計時器樣式 */
+        .timer-container {
+            position: relative;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .timer-svg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .timer-circle-bg {
+            fill: none;
+            stroke: rgba(255,255,255,0.3);
+            stroke-width: 6;
+        }
+
+        .timer-circle-progress {
+            fill: none;
+            stroke: #00E676; /* 初始綠色 */
+            stroke-width: 6;
+            stroke-dasharray: 157; /* 2 * PI * 25 (r=25) */
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear, stroke 0.3s;
+            stroke-linecap: round;
+        }
+
+        .timer-text {
+            position: relative;
+            font-weight: bold;
+            font-size: 20px;
+            color: white;
+            z-index: 2;
+        }
+
+        /* 遊戲畫面與疊層 */
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 200;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-size: 36px;
+            margin-bottom: 10px;
+            color: #FF9800;
+        }
+
+        p {
+            font-size: 18px;
+            line-height: 1.5;
+            max-width: 80%;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-size: 24px;
+            background: #FF9800;
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-family: inherit;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            background: #F57C00;
+        }
+
+        /* 玩家黑熊角色 */
+        #player-bear {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: var(--bear-size);
+            height: var(--bear-size);
+            font-size: 80px;
+            text-align: center;
+            line-height: var(--bear-size);
+            cursor: pointer;
+            z-index: 50;
+            transition: transform 0.1s;
+        }
+
+        /* 吃東西時的縮放動畫 */
+        #player-bear.eating {
+            transform: translateX(-50%) scale(1.2);
+        }
+
+        /* 掉落物品 */
+        .item {
+            position: absolute;
+            width: var(--item-size);
+            height: var(--item-size);
+            font-size: 50px;
+            text-align: center;
+            line-height: var(--item-size);
+            cursor: pointer;
+            user-select: none;
+            z-index: 10;
+            animation: fall linear forwards;
+        }
+
+        /* 分數浮動特效 */
+        .score-float {
+            position: absolute;
+            font-weight: bold;
+            font-size: 24px;
+            pointer-events: none;
+            animation: floatUp 1s forwards;
+            z-index: 20;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .plus { color: #00E676; }
+        .minus { color: #FF5252; }
+
+        @keyframes fall {
+            from { top: -60px; }
+            to { top: 110%; }
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-50px); }
+        }
+
+        /* 工具類 */
+        .hidden {
+            display: none !important;
+        }
+        
+        .copyright {
+            position: absolute;
+            bottom: 5px;
+            right: 10px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            z-index: 100;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- UI 面板 -->
+    <div class="ui-panel">
+        <div class="score-box">分數: <span id="score">0</span></div>
+        <!-- 圓形倒數計時器 -->
+        <div class="timer-container">
+            <svg class="timer-svg" viewBox="0 0 60 60">
+                <circle class="timer-circle-bg" cx="30" cy="30" r="25"></circle>
+                <circle class="timer-circle-progress" cx="30" cy="30" r="25" id="timer-progress"></circle>
+            </svg>
+            <div class="timer-text" id="timer">30</div>
+        </div>
+    </div>
+
+    <!-- 遊戲區域 -->
+    <div id="game-area"></div>
+    
+    <!-- 背景黑熊裝飾 -->
+    <div id="bg-bear-decor"></div>
+
+    <!-- 玩家黑熊 (裝飾與互動用) -->
+    <div id="player-bear">🐻</div>
+
+    <!-- 開始畫面 -->
+    <div id="start-screen">
+        <h1>黑熊吃什麼？</h1>
+        <p>點擊正確的食物，避開垃圾！</p>
+        <p>✅ 橡實、枇杷、蜂蜜、螞蟻 (+10分)</p>
+        <p>❌ 廚餘、泡麵、垃圾 (-10分)</p>
+        <button onclick="startGame()">開始遊戲</button>
+    </div>
+
+    <!-- 結束畫面 -->
+    <div id="game-over-screen" class="hidden">
+        <h1>遊戲結束</h1>
+        <p>最終分數: <span id="final-score">0</span></p>
+        <div id="knowledge-box" style="margin: 20px 0; background: rgba(255,255,255,0.2); padding: 15px; border-radius: 10px;">
+            <!-- 知識將透過 JS 插入 -->
+        </div>
+        <button onclick="resetGame()">再玩一次</button>
+    </div>
+    
+    <!-- 版權聲明 -->
+    <div class="copyright">// 黑熊吃什麼 - 台灣黑熊保育教育小遊戲 © 2025</div>
+</div>
+
+<script>
+    // 遊戲設定常數
+    const GAME_DURATION = 30; // 遊戲時間 (秒)
+    const SPAWN_RATE_MIN = 1000; // 最快生成間隔 (毫秒)
+    const SPAWN_RATE_MAX = 2000; // 最慢生成間隔 (毫秒)
+    
+    // 物品定義 
+    // icon: 預設 Emoji 圖示
+    // image: 預留 Base64 圖片欄位，若填入則優先顯示圖片
+    const ITEMS = [
+        // 正確食物 (Type: good)
+        { id: 'acorn', type: 'good', name: '青剛櫟', icon: '🌰', score: 10, image: null },
+        { id: 'loquat', type: 'good', name: '山枇杷', icon: '🍊', score: 10, image: null },
+        { id: 'honey', type: 'good', name: '蜂蜜', icon: '🍯', score: 10, image: null },
+        { id: 'ant', type: 'good', name: '螞蟻', icon: '🐜', score: 10, image: null },
+        // 錯誤食物 (Type: bad)
+        { id: 'waste', type: 'bad', name: '廚餘', icon: '🦴', score: -10, image: null },
+        { id: 'noodles', type: 'bad', name: '泡麵', icon: '🍜', score: -10, image: null },
+        { id: 'trash', type: 'bad', name: '垃圾', icon: '🗑️', score: -10, image: null }
+    ];
+
+    // 狀態變數
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let gameInterval;
+    let spawnTimeout;
+    let isPlaying = false;
+    let audioContext = null;
+
+    // DOM 元素引用
+    const gameContainer = document.getElementById('game-container');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const timerProgressEl = document.getElementById('timer-progress'); // 圓形進度條
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const finalScoreEl = document.getElementById('final-score');
+    const knowledgeBox = document.getElementById('knowledge-box');
+    const gameArea = document.getElementById('game-area');
+    const bearEl = document.getElementById('player-bear');
+
+    // 簡單音效合成器 (Web Audio API) - 無需外部音檔
+    function playSound(type) {
+        // 初始化 AudioContext (需使用者互動後才能觸發)
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        if (type === 'good') {
+            // 正確音效：高音短促 (BEEP!)
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(1200, audioContext.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.1);
+        } else {
+            // 錯誤音效：低音震動 (BUZZ...)
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(80, audioContext.currentTime + 0.3);
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+    }
+
+    // 開始遊戲邏輯
+    function startGame() {
+        score = 0;
+        timeLeft = GAME_DURATION;
+        isPlaying = true;
+        
+        scoreEl.innerText = score;
+        timerEl.innerText = timeLeft;
+        
+        // 重置計時器圓圈狀態
+        timerProgressEl.style.strokeDashoffset = 0;
+        timerProgressEl.style.stroke = '#00E676';
+        
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        
+        // 清除場上所有物品
+        gameArea.innerHTML = '';
+
+        // 開始計時循環
+        gameInterval = setInterval(updateTimer, 1000);
+        
+        // 開始生成物品循環
+        scheduleSpawn();
+    }
+
+    // 更新計時器
+    function updateTimer() {
+        timeLeft--;
+        timerEl.innerText = timeLeft;
+        
+        // 更新圓形進度條 SVG
+        const totalLength = 157; // 2 * PI * 25
+        const offset = totalLength - (timeLeft / GAME_DURATION) * totalLength;
+        timerProgressEl.style.strokeDashoffset = offset;
+        
+        // 顏色漸變邏輯 (綠 -> 黃 -> 紅)
+        if (timeLeft <= 10) {
+            timerProgressEl.style.stroke = '#FF5252'; // 紅色警戒
+        } else if (timeLeft <= 20) {
+            timerProgressEl.style.stroke = '#FFEB3B'; // 黃色注意
+        }
+        
+        if (timeLeft <= 0) {
+            endGame();
+        }
+    }
+
+    // 排程下一次物品生成
+    function scheduleSpawn() {
+        if (!isPlaying) return;
+        
+        spawnItem();
+        
+        // 隨機時間間隔生成下一個
+        const nextSpawn = Math.random() * (SPAWN_RATE_MAX - SPAWN_RATE_MIN) + SPAWN_RATE_MIN;
+        spawnTimeout = setTimeout(scheduleSpawn, nextSpawn);
+    }
+
+    // 生成單個物品
+    function spawnItem() {
+        if (!isPlaying) return;
+
+        // 隨機選擇一個物品
+        const itemData = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+        const itemEl = document.createElement('div');
+        
+        itemEl.classList.add('item');
+        
+        // 優先使用圖片 Base64，若無則使用 Emoji
+        if (itemData.image) {
+             itemEl.innerHTML = `<img src="${itemData.image}" width="100%" height="100%" style="pointer-events: none;">`;
+        } else {
+            itemEl.innerText = itemData.icon;
+        }
+        
+        // 隨機水平位置 (扣除物品寬度避免溢出)
+        const maxLeft = gameArea.clientWidth - 60; // 60 is item width
+        const leftPos = Math.random() * maxLeft;
+        
+        itemEl.style.left = `${leftPos}px`;
+        
+        // 設定掉落動畫時間 (隨機 2-4 秒，增加變數)
+        const duration = Math.random() * 2 + 2;
+        itemEl.style.animationDuration = `${duration}s`;
+
+        // 點擊事件處理 (同時支援滑鼠與觸控)
+        const clickHandler = (e) => {
+            e.preventDefault(); // 防止重複觸發與預設行為
+            handleItemClick(e, itemData, itemEl);
+        };
+
+        itemEl.addEventListener('mousedown', clickHandler);
+        itemEl.addEventListener('touchstart', clickHandler);
+
+        // 動畫結束後自動移除 (沒點到的情況)
+        itemEl.addEventListener('animationend', () => {
+            itemEl.remove();
+        });
+
+        gameArea.appendChild(itemEl);
+    }
+
+    // 處理物品點擊
+    function handleItemClick(event, data, element) {
+        if (!isPlaying) return;
+        
+        // 取得點擊座標 (相容觸控 API)
+        let clientX, clientY;
+        if (event.touches && event.touches.length > 0) {
+            clientX = event.touches[0].clientX;
+            clientY = event.touches[0].clientY;
+        } else {
+            clientX = event.clientX;
+            clientY = event.clientY;
+        }
+
+        // 判斷得分與回饋
+        if (data.type === 'good') {
+            score += data.score;
+            playSound('good');
+            showFloatingText(clientX, clientY, data.score);
+            
+            // 熊吃東西動畫
+            bearEl.classList.add('eating');
+            setTimeout(() => bearEl.classList.remove('eating'), 150);
+            
+            // 正向視覺：物品放大淡出
+            element.style.transition = 'transform 0.2s, opacity 0.2s';
+            element.style.transform = 'scale(1.5)';
+            element.style.opacity = '0';
+            setTimeout(() => element.remove(), 200);
+
+        } else {
+            score += data.score;
+            playSound('bad');
+            showFloatingText(clientX, clientY, data.score);
+
+            // 負向視覺：畫面震動與紅光
+            gameContainer.classList.add('shake');
+            setTimeout(() => gameContainer.classList.remove('shake'), 500);
+
+            // 物品直接移除
+            element.remove();
+        }
+        
+        scoreEl.innerText = score;
+    }
+
+    // 顯示浮動分數特效
+    function showFloatingText(x, y, value) {
+        const floatEl = document.createElement('div');
+        floatEl.classList.add('score-float');
+        
+        if (value > 0) {
+            floatEl.innerText = `+${value}`;
+            floatEl.classList.add('plus');
+        } else {
+            floatEl.innerText = `${value}`;
+            floatEl.classList.add('minus');
+        }
+        
+        // 設定位置
+        floatEl.style.left = `${x}px`;
+        floatEl.style.top = `${y}px`;
+        
+        document.body.appendChild(floatEl);
+        
+        // 1秒後自動移除
+        setTimeout(() => floatEl.remove(), 1000);
+    }
+
+    // 遊戲結束邏輯
+    function endGame() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        clearTimeout(spawnTimeout);
+        
+        finalScoreEl.innerText = score;
+        
+        // 根據分數決定知識內容
+        let knowledgeText = "";
+        if (score >= 80) {
+            knowledgeText = "🎉 太棒了！你是黑熊保育專家！\n黑熊主要吃植物果實與昆蟲，請勿餵食以免牠們依賴人類食物。";
+        } else if (score >= 40) {
+            knowledgeText = "⚠️ 還不錯，但要更小心喔！\n垃圾會吸引黑熊下山，造成人熊衝突，請將垃圾帶回家。";
+        } else {
+            knowledgeText = "😢 哎呀，黑熊吃壞肚子了！\n留下廚餘會改變黑熊的自然覓食行為，請將廚餘和垃圾帶下山。";
+        }
+        
+        knowledgeBox.innerText = knowledgeText;
+        gameOverScreen.classList.remove('hidden');
+    }
+
+    // 重置遊戲介面
+    function resetGame() {
+        startScreen.classList.remove('hidden');
+        gameOverScreen.classList.add('hidden');
+    }
+</script>
+
+</body>
+</html>
